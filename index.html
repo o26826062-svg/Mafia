@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="fa">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>بازی مافیا — نسخهٔ قابل آپلود (Single HTML)</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#d946ef;--muted:#94a3b8;--good:#10b981;--bad:#ef4444}
+    html,body{height:100%;margin:0;font-family: Vazirmatn, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;direction:rtl;background:linear-gradient(180deg,#071026 0%, #0b1220 60%);color:#e6eef8}
+    .container{max-width:1100px;margin:28px auto;padding:20px}
+    header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+    h1{font-size:20px;margin:0}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.03);border-radius:12px;padding:16px;box-shadow:0 6px 18px rgba(2,6,23,0.6)}
+    .flex{display:flex;gap:12px}
+    input,button,select{font-family:inherit}
+    .lobby-grid{display:grid;grid-template-columns:1fr 320px;gap:16px}
+    .players-list{display:grid;gap:8px}
+    .player-row{display:flex;gap:8px;align-items:center}
+    .player-row input{flex:1;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    .btn{background:var(--accent);border:none;padding:10px 14px;border-radius:10px;color:white;cursor:pointer}
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06)}
+    .small{padding:6px 8px;font-size:13px}
+    .center{display:flex;align-items:center;justify-content:center}
+    .roles-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+    .role-card{padding:10px;border-radius:8px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.03);text-align:center}
+    .hidden{display:none}
+    .status-bar{display:flex;gap:10px;align-items:center}
+    .timer{font-weight:700;color:var(--muted)}
+    .game-area{display:grid;grid-template-columns:1fr 320px;gap:16px;margin-top:12px}
+    .chat{height:320px;overflow:auto;padding:10px;border-radius:8px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02))}
+    .log{font-size:13px;color:var(--muted);margin-bottom:8px}
+    .player-card{display:flex;align-items:center;justify-content:space-between;padding:8px;border-radius:8px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.03)}
+    .dead{opacity:0.45;text-decoration:line-through}
+    .role-reveal{display:flex;flex-direction:column;align-items:center;gap:12px}
+    .big-card{width:320px;height:200px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700}
+    .big-card.mafia{background:linear-gradient(90deg,#5b0218,#b91c1c)}
+    .big-card.town{background:linear-gradient(90deg,#0b5c74,#06b6d4)}
+    .big-card.doctor{background:linear-gradient(90deg,#064e3b,#10b981)}
+    .big-card.detective{background:linear-gradient(90deg,#5b21b6,#8b5cf6)}
+    .players-scroll{max-height:360px;overflow:auto;padding-right:6px}
+    footer{margin-top:18px;text-align:center;color:var(--muted);font-size:13px}
+    /* voting */
+    .vote-grid{display:grid;gap:8px}
+    .vote-button{padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;cursor:pointer}
+    .admin-badge{background:rgba(255,255,255,0.04);padding:6px 8px;border-radius:999px}
+    /* responsive */
+    @media (max-width:900px){.lobby-grid,.game-area{grid-template-columns:1fr;}.players-list{order:2}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>بازی مافیا — نسخهٔ HTML قابل آپلود</h1>
+      <div class="status-bar">
+        <div class="admin-badge">حالت: <span id="modeLabel">آماده</span></div>
+        <div class="timer">فاز: <span id="phaseLabel">—</span></div>
+      </div>
+    </header>
+
+    <main class="card">
+      <div class="lobby-grid" id="lobby">
+        <div>
+          <h3>تنظیمات و بازیکنان</h3>
+          <div style="margin-top:8px" class="card">
+            <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+              <label>تعداد بازیکن:</label>
+              <select id="playerCount">
+                <option value="5">5</option>
+                <option value="6">6</option>
+                <option value="7" selected>7</option>
+                <option value="8">8</option>
+                <option value="9">9</option>
+                <option value="10">10</option>
+              </select>
+              <button class="btn small" id="setNamesBtn">تولید فرم بازیکن‌ها</button>
+            </div>
+            <div class="players-list" id="playersForm"></div>
+            <div style="margin-top:12px;display:flex;gap:8px">
+              <button class="btn" id="assignRoles">اختصاص نقش‌ها و آماده‌سازی</button>
+              <button class="btn ghost" id="resetAll">ریست</button>
+              <button class="btn ghost" id="adminToggle">ورود مدیر</button>
+            </div>
+          </div>
+
+          <div style="margin-top:12px">
+            <h4>توضیح نقش‌ها (پیش‌فرض)</h4>
+            <div class="roles-grid">
+              <div class="role-card">مافیا — انتخاب شبانه، هم‌تیمی‌ها را می‌داند</div>
+              <div class="role-card">شهروند — رای‌دهنده روز</div>
+              <div class="role-card">دکتر — هر شب یک نفر را نجات می‌دهد</div>
+              <div class="role-card">کارآگاه — هر شب نقش یک نفر را بررسی می‌کند</div>
+            </div>
+          </div>
+        </div>
+
+        <aside>
+          <h3>پنل مدیر / بازی</h3>
+          <div class="card">
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <button class="btn" id="startGame">شروع بازی</button>
+              <button class="btn ghost" id="nextPhase">تایید فاز فعلی</button>
+              <button class="btn ghost" id="showRolesAdmin">نمایش همهٔ نقش‌ها (مدیر)</button>
+              <div style="margin-top:8px">
+                <label>رمز مدیر (پیش‌فرض): <strong>admin</strong></label>
+                <input id="adminPass" placeholder="رمز مدیر را وارد کنید" type="password" />
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top:12px">
+            <h4>رویدادها / لاگ</h4>
+            <div id="logBox" class="chat"></div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Game Area (Shown after start) -->
+      <div id="gameArea" class="hidden">
+        <div class="game-area card">
+          <section>
+            <h3>بازی — فاز: <span id="uiPhase">—</span></h3>
+            <div style="margin-top:8px" class="card">
+              <div id="roleReveal" class="role-reveal hidden">
+                <div class="big-card" id="bigRoleCard"></div>
+                <div style="display:flex;gap:8px"><button class="btn" id="revealNext">آماده‌ام - نشان نقش بعدی</button><button class="btn ghost" id="doneReveal">تمام</button></div>
+              </div>
+
+              <div id="nightActions" class="hidden">
+                <h4>اقدامات شبانه</h4>
+                <div id="nightActionArea"></div>
+              </div>
+
+              <div id="dayArea" class="hidden">
+                <h4>بحث و رأی‌گیری</h4>
+                <div class="players-scroll" id="playerCards"></div>
+                <div style="margin-top:8px"><button class="btn" id="startVoting">شروع رأی‌گیری</button></div>
+                <div id="votingArea" class="hidden" style="margin-top:8px"></div>
+              </div>
+
+            </div>
+          </section>
+
+          <aside>
+            <h3>گفتگو / چت</h3>
+            <div class="card">
+              <div id="publicChat" class="chat"></div>
+              <div style="display:flex;gap:8px;margin-top:8px"><input id="chatInput" placeholder="پیام (برای بازی‌های محلی)" /><button class="btn" id="sendChat">ارسال</button></div>
+            </div>
+
+            <div style="margin-top:12px" class="card">
+              <h4>وضعیت بازیکنان</h4>
+              <div id="playersStatus" class="players-scroll"></div>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+    </main>
+
+    <footer>
+      این فایل مستقل است. پس از دانلود، کافی است آن را روی هاست آپلود یا باز کنی. (نسخهٔ Pass-and-Play برای بازی محلی؛ برای بازی آنلاین نیاز به سرور دارد)
+    </footer>
+  </div>
+
+<script>
+// Simple single-file Mafia game (pass-and-play). Works locally in browser.
+// State
+let state = {
+  players: [], // {id,name,role,alive,revealed}
+  phase: 'lobby', // lobby | reveal | night | day | voting | ended
+  day: 0,
+  log: [],
+  admin: false
+};
+
+// Role sets simple mapping based on player count
+function roleAllocation(count){
+  // basic balanced set: ~1 mafia per 3 players
+  const roles = [];
+  const mafiaCount = Math.max(1, Math.floor(count/3));
+  for(let i=0;i<mafiaCount;i++) roles.push('mafia');
+  roles.push('detective');
+  roles.push('doctor');
+  while(roles.length < count) roles.push('town');
+  return roles;
+}
+
+// Helpers
+function q(id){return document.getElementById(id)}
+function log(msg){state.log.push(msg); renderLog();}
+function renderLog(){const box=q('logBox');box.innerHTML='';state.log.forEach(m=>{const d=document.createElement('div');d.className='log';d.textContent=m;box.appendChild(d)})}
+
+// Lobby UI
+q('setNamesBtn').addEventListener('click',()=>{
+  const cnt = parseInt(q('playerCount').value,10);
+  const f = q('playersForm'); f.innerHTML=''; state.players=[];
+  for(let i=1;i<=cnt;i++){
+    const row = document.createElement('div'); row.className='player-row';
+    const input = document.createElement('input'); input.placeholder = 'نام بازیکن '+i; input.value = 'بازیکن '+i;
+    const del = document.createElement('button'); del.className='btn small ghost'; del.textContent='حذف';
+    del.onclick = ()=>{row.remove(); state.players = state.players.filter(p=>p.input !== input);}
+    row.appendChild(input); row.appendChild(del);
+    f.appendChild(row);
+    state.players.push({id: 'p'+i, input, name: input.value, role:null, alive:true, revealed:false});
+    input.addEventListener('input',()=>{const p=state.players.find(x=>x.input===input); if(p) p.name=input.value});
+  }
+});
+
+q('assignRoles').addEventListener('click',()=>{
+  // ensure players exist
+  if(state.players.length<5){alert('حداقل 5 بازیکن لازم است');return}
+  const names = state.players.map((p,i)=>{p.name = p.input.value || ('بازیکن '+(i+1)); return p.name});
+  // shuffle roles
+  const roles = roleAllocation(state.players.length);
+  shuffle(roles);
+  state.players.forEach((p,i)=>{p.role = roles[i]; p.alive=true; p.revealed=false});
+  q('lobby').classList.add('hidden'); q('gameArea').classList.remove('hidden');
+  state.phase='reveal'; q('phaseLabel').textContent='آماده‌سازی'; q('uiPhase').textContent='آشکارسازی نقش';
+  renderRoleReveal(); renderPlayersStatus(); log('نقش‌ها اختصاص یافت — مرحلهٔ آشکارسازی نقش‌ها.');
+});
+
+q('resetAll').addEventListener('click',()=>{location.reload()});
+
+// Admin toggle
+q('adminToggle').addEventListener('click',()=>{
+  const pass = q('adminPass').value;
+  if(pass === 'admin'){state.admin = !state.admin; q('modeLabel').textContent = state.admin? 'ادمین وارد شد':'آماده'; alert(state.admin? 'حالت مدیر فعال شد':'حالت مدیر غیرفعال شد');} else alert('رمز اشتباه است. رمز پیش‌فرض: admin')
+});
+
+q('startGame').addEventListener('click',()=>{
+  if(state.phase === 'reveal'){
+    // start night phase after reveals
+    state.phase='night'; state.day=1; q('phaseLabel').textContent='شب'; q('uiPhase').textContent='شب — اقدامات شبانه';
+    renderNightActions(); log('بازی شروع شد: شب 1');
+  } else alert('ابتدا نقش‌ها را اختصاص دهید.');
+});
+
+q('nextPhase').addEventListener('click',()=>{
+  // allow admin to progress phases manually
+  if(!state.admin){alert('فقط مدیر می‌تواند فاز را تغییر دهد. برای ورود مدیر، رمز را وارد کن.');return}
+  if(state.phase==='night'){resolveNight();}
+  else if(state.phase==='day'){startVoting();}
+});
+
+q('showRolesAdmin').addEventListener('click',()=>{
+  if(!state.admin){alert('رمز مدیر لازم است (admin)');return}
+  let s = 'نقش‌ها:\n'; state.players.forEach(p=>s += p.name + ' — ' + p.role + '\n'); alert(s);
+});
+
+// Role reveal flow
+let revealIndex = 0;
+function renderRoleReveal(){
+  q('roleReveal').classList.remove('hidden'); q('bigRoleCard').textContent='';
+  revealIndex = 0; showNextReveal();
+}
+function showNextReveal(){
+  if(revealIndex >= state.players.length){ q('roleReveal').classList.add('hidden'); return }
+  const p = state.players[revealIndex];
+  q('bigRoleCard').textContent = p.name + ' — ' + p.role.toUpperCase();
+  q('bigRoleCard').className = 'big-card ' + (p.role==='mafia' ? 'mafia' : (p.role==='doctor'? 'doctor' : (p.role==='detective'? 'detective':'town')));
+}
+q('revealNext').addEventListener('click',()=>{state.players[revealIndex].revealed=true; revealIndex++; if(revealIndex<state.players.length) showNextReveal(); else {q('roleReveal').classList.add('hidden'); alert('آشکارسازی تمام شد. مدیر می‌تواند بازی را شروع کند.')}});
+q('doneReveal').addEventListener('click',()=>{q('roleReveal').classList.add('hidden')});
+
+// Night actions
+function renderNightActions(){
+  state.phase='night'; q('phaseLabel').textContent='شب'; q('uiPhase').textContent='شب — اقدامات شبانه';
+  q('nightActions').classList.remove('hidden'); q('dayArea').classList.add('hidden');
+  const area = q('nightActionArea'); area.innerHTML='';
+  // mafia choose target (single selection from alive non-mafia)
+  const mafias = state.players.filter(p=>p.role==='mafia' && p.alive);
+  if(mafias.length>0){
+    const div = document.createElement('div'); div.innerHTML='<strong>مافیا: انتخاب هدف</strong>';
+    const sel = document.createElement('select'); sel.id='mafiaTarget'; state.players.filter(p=>p.alive).forEach(p=>{ const o=document.createElement('option'); o.value=p.id; o.textContent=p.name; sel.appendChild(o)});
+    div.appendChild(sel); area.appendChild(div);
+  }
+  // doctor
+  const divDoc = document.createElement('div'); divDoc.innerHTML='<strong>دکتر: انتخاب برای نجات (یا خالی)</strong>';
+  const selDoc = document.createElement('select'); selDoc.id='docSave'; const noneOpt=document.createElement('option'); noneOpt.value=''; noneOpt.textContent='هیچ'; selDoc.appendChild(noneOpt);
+  state.players.filter(p=>p.alive).forEach(p=>{ const o=document.createElement('option'); o.value=p.id; o.textContent=p.name; selDoc.appendChild(o)});
+  divDoc.appendChild(selDoc); area.appendChild(divDoc);
+
+  // detective
+  const divDet = document.createElement('div'); divDet.innerHTML='<strong>کارآگاه: بررسی</strong>';
+  const selDet = document.createElement('select'); selDet.id='detCheck'; state.players.filter(p=>p.alive).forEach(p=>{ const o=document.createElement('option'); o.value=p.id; o.textContent=p.name; selDet.appendChild(o)});
+  divDet.appendChild(selDet); area.appendChild(divDet);
+
+  const btn = document.createElement('button'); btn.className='btn'; btn.textContent='ثبت اقدامات شبانه'; btn.onclick = ()=>{collectNightActions();}; area.appendChild(btn);
+}
+
+function collectNightActions(){
+  const mafiaTarget = q('mafiaTarget') ? q('mafiaTarget').value : null;
+  const docSave = q('docSave') ? q('docSave').value : '';
+  const detCheck = q('detCheck') ? q('detCheck').value : null;
+  // store actions temporarily
+  state._nightActions = {mafiaTarget, docSave, detCheck};
+  log('اقدامات شبانه ثبت شد.');
+  // resolve immediately
+  resolveNight();
+}
+
+function resolveNight(){
+  q('nightActions').classList.add('hidden');
+  const a = state._nightActions || {};
+  // detective result
+  if(a.detCheck){
+    const target = state.players.find(p=>p.id===a.detCheck);
+    alert('کارآگاه: '+target.name+' نقش او: '+(target.role==='mafia' ? 'مافیا' : 'غیرمافیا'))
+    log('کارآگاه '+(target.name)+' بررسی شد.');
+  }
+  // apply mafia kill unless saved
+  if(a.mafiaTarget){
+    if(a.mafiaTarget === a.docSave){
+      log('مافیا هدفی را انتخاب کرد ولی توسط دکتر نجات یافت. ('+playerName(a.mafiaTarget)+')');
+    } else {
+      const victim = state.players.find(p=>p.id===a.mafiaTarget);
+      victim.alive = false;
+      log('در طول شب '+victim.name+' کشته شد.');
+    }
+  }
+  // advance to day
+  state.phase='day'; q('phaseLabel').textContent='روز'; q('uiPhase').textContent='روز — بحث و رأی';
+  renderPlayersStatus(); renderDayArea();
+}
+
+// Day area and voting
+function renderDayArea(){
+  q('dayArea').classList.remove('hidden'); q('nightActions').classList.add('hidden');
+  const container = q('playerCards'); container.innerHTML='';
+  state.players.forEach(p=>{
+    const el = document.createElement('div'); el.className='player-card '+(p.alive? '':'dead');
+    const left = document.createElement('div'); left.textContent = p.name + (p.alive? '':' (حذف شده)');
+    const right = document.createElement('div'); right.style.display='flex'; right.style.gap='8px';
+    if(p.alive){
+      const btn = document.createElement('button'); btn.className='btn small ghost'; btn.textContent='رأی دادن'; btn.onclick=()=>{startVoting(p.id)};
+      right.appendChild(btn);
+    }
+    el.appendChild(left); el.appendChild(right);
+    container.appendChild(el);
+  });
+}
+
+function startVoting(defaultTarget){
+  state.phase='voting'; q('uiPhase').textContent='رأی‌گیری'; q('votingArea').classList.remove('hidden');
+  const area = q('votingArea'); area.innerHTML='';
+  const votes = {};
+  state.players.filter(p=>p.alive).forEach(p=>{ votes[p.id]=0; const row=document.createElement('div'); row.className='vote-grid'; const label=document.createElement('div'); label.textContent=p.name; row.appendChild(label);
+    const sel = document.createElement('select'); sel.dataset.voter=p.id; const none=document.createElement('option'); none.value=''; none.textContent='بدون رأی'; sel.appendChild(none);
+    state.players.filter(t=>t.alive).forEach(t=>{ const o=document.createElement('option'); o.value=t.id; o.textContent=t.name; if(defaultTarget && defaultTarget===t.id) o.selected=true; sel.appendChild(o)});
+    row.appendChild(sel); area.appendChild(row);
+  });
+  const btn = document.createElement('button'); btn.className='btn'; btn.textContent='ثبت آراء'; btn.onclick=()=>{
+    const selects = area.querySelectorAll('select'); const tally = {};
+    selects.forEach(s=>{const v=s.value; if(v){ tally[v]=(tally[v]||0)+1 }});
+    // find max
+    let maxCount=0; let maxId=null; for(const k in tally){ if(tally[k]>maxCount){maxCount=tally[k]; maxId=k}};
+    if(!maxId){alert('هیچ رای‌ای ثبت نشد'); return}
+    // eliminate
+    const eliminated = state.players.find(p=>p.id===maxId);
+    eliminated.alive = false; log('در رأی‌گیری '+eliminated.name+' حذف شد.');
+    q('votingArea').classList.add('hidden'); q('dayArea').classList.add('hidden');
+    // check win
+    if(checkWin()) return;
+    // go to next night
+    state.day +=1; state.phase='night'; q('phaseLabel').textContent='شب'; q('uiPhase').textContent='شب'; renderPlayersStatus(); renderNightActions();
+  };
+  area.appendChild(btn);
+}
+
+function checkWin(){
+  const mafiaAlive = state.players.filter(p=>p.alive && p.role==='mafia').length;
+  const townAlive = state.players.filter(p=>p.alive && p.role!=='mafia').length;
+  if(mafiaAlive===0){ state.phase='ended'; q('phaseLabel').textContent='پایان'; q('uiPhase').textContent='شهروندان برنده شدند'; log('بازی تمام شد: شهروندان پیروز شدند'); alert('بازی تمام شد: شهروندان برنده شدند'); return true }
+  if(mafiaAlive >= townAlive){ state.phase='ended'; q('phaseLabel').textContent='پایان'; q('uiPhase').textContent='مافیا پیروز شد'; log('بازی تمام شد: مافیا پیروز شد'); alert('بازی تمام شد: مافیا پیروز شد'); return true }
+  return false
+}
+
+// Players status render
+function renderPlayersStatus(){
+  const div = q('playersStatus'); div.innerHTML=''; state.players.forEach(p=>{
+    const el=document.createElement('div'); el.className='player-card '+(p.alive? '':'dead'); el.innerHTML = '<div>'+p.name+'</div><div>'+(p.alive? (p.revealed? p.role:'زنده'):'حذف')+'</div>';
+    div.appendChild(el);
+  });
+}
+
+// Chat
+q('sendChat').addEventListener('click',()=>{const t=q('chatInput').value; if(!t) return; appendChat('بازیکن: '+t); q('chatInput').value=''});
+function appendChat(txt){const box=q('publicChat'); const d=document.createElement('div'); d.textContent=txt; box.appendChild(d); box.scrollTop=box.scrollHeight}
+
+// Utils
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}} 
+function playerName(id){const p=state.players.find(x=>x.id===id); return p? p.name : id}
+
+// initial demo
+(function initDemo(){
+  // Pre-generate 7 players UI
+  q('setNamesBtn').click();
+})();
+
+</script>
+</body>
+</html>
